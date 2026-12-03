@@ -1,30 +1,37 @@
-import os
+import csv_module
 import pickle_module
+from tables_operations import Table
 
-test_file = "test_output.pkl"
+# 1. Создаем таблицу с пропусками (None и неполная последняя строка)
+r1 = [1, "Анна", None]
+r2 = [2, None, 30]
+r3 = [3]  # Неполная строка — должна автоматически дополниться [3, None, None]
 
-# Создаем таблицу со сложными типами данных (int, float, bool, None, str)
-original_table = {
-    "headers": ["ID", "Товар", "Цена", "В наличии", "Примечание"],
-    "rows": [
-        [1, "Ноутбук", 75990.50, True, None],
-        [2, "Мышь", 1200, False, "Скидка 10%"],
-    ],
-}
+t = Table(headers=["ID", "Имя", "Возраст"], rows=[r1, r2, r3])
+print("--- 1. Исходная таблица с None ---")
+t.print_table()
 
-# 1. Сохраняем таблицу
-pickle_file.save_table(original_table, test_file)
+# 2. Сохраняем в CSV и загружаем обратно (пустые ячейки должны снова стать None)
+csv_module.save_table(t, "with_none.csv")
+t_csv = csv_module.load_table("with_none.csv")
 
+# 3. Задаем типы столбцов (None не должен вызывать ошибку при приведении к int)
+t_csv.set_column_types({"ID": int, "Возраст": int}, by_number=False)
+print("\n--- 2. Значения столбца 'Возраст' (включая None) ---")
+ages = t_csv.get_values("Возраст")
+print("Возраста:", ages, "| Типы:", [type(x) for x in ages])
 
+# 4. Проверяем set_values и set_value с передачей None
+t_csv.set_values(["Анна", "Иван", None], column="Имя")
+one_row = t_csv.get_rows_by_number(1, copy_table=False)
+one_row.set_value(None, column="Возраст")  # Обнуляем возраст у Ивана
 
-# 3. Загружаем таблицу обратно
-loaded_table = pickle_file.load_table(test_file)
-print(loaded_table)
+print("\n--- 3. Таблица после изменения через set_values и set_value(None) ---")
+t_csv.print_table()
+print("Одиночное значение get_value('Возраст') у Ивана:", one_row.get_value("Возраст"))
 
-# 5. Точечно проверяем сохранение типов (главное отличие от CSV)
-first_row = loaded_table["rows"]
-
-
-# Удаляем временный файл
-os.remove(test_file)
-print("Проверка модуля pickle успешно пройдена! Все данные и типы сохранены.")
+# 5. Проверяем поиск строк, где первый столбец равен None
+t_csv.get_rows_by_number(2, copy_table=False).set_value(None, column="ID")
+none_rows = t_csv.get_rows_by_index(None)
+print("\n--- 4. Строка, найденная по ID = None ---")
+none_rows.print_table()
