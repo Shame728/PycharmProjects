@@ -3,13 +3,14 @@ import pickle
 import os
 from tables_operations import Table
 
-def load_table(*filepaths):
+def load_table(*filepaths, auto_types=False):
     if not filepaths:
         raise ValueError('Необходимо передать путь к файлу pickle.')
 
     base_headers = None
     base_types = None
     all_rows = []
+
 
     for filepath in filepaths:
         if not os.path.exists(filepath):
@@ -37,6 +38,11 @@ def load_table(*filepaths):
             all_rows.extend(table.rows)
 
             return Table(base_headers, all_rows, base_types)
+    table = Table(base_headers, all_rows, base_types)
+    if auto_types and table.rows:
+        table.auto_detect_column_types()
+    return table
+
 
 def save_table(table, filepath):
     if not isinstance(table, Table):

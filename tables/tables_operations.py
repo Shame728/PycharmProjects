@@ -1,6 +1,7 @@
 import copy
 from datetime import datetime
 
+
 class Table:
     def __init__(self, headers=None, rows=None, column_types=None):
         self.headers = headers if headers is not None else []
@@ -125,7 +126,6 @@ class Table:
                 self.column_types[idx] = str
                 continue
 
-            # 1. Проверка на bool (только явные True/False, чтобы '0' и '1' определялись как int)
             is_bool = True
             for val in values:
                 if isinstance(val, bool):
@@ -138,7 +138,6 @@ class Table:
                 self.column_types[idx] = bool
                 continue
 
-            # 2. Проверка на int (исключаем bool, так как в Python isinstance(True, int) == True)
             is_int = True
             for val in values:
                 if isinstance(val, bool):
@@ -153,7 +152,6 @@ class Table:
                 self.column_types[idx] = int
                 continue
 
-            # 3. Проверка на float
             is_float = True
             for val in values:
                 if isinstance(val, bool):
@@ -168,7 +166,6 @@ class Table:
                 self.column_types[idx] = float
                 continue
 
-            # 4. Проверка на datetime
             is_datetime = True
             for val in values:
                 if isinstance(val, datetime):
@@ -185,11 +182,9 @@ class Table:
                 self.column_types[idx] = datetime
                 continue
 
-            # 5. По умолчанию — str
             self.column_types[idx] = str
 
         return self.get_column_types(by_number=True)
-
 
     def get_values(self, column: int | str = 0):
         if isinstance(column, int) and not isinstance(column, bool):

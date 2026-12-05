@@ -2,7 +2,7 @@ import csv
 import os
 from tables_operations import Table
 
-def load_table(*filepaths, delimiter=';', encoding='utf-8', has_header=True):
+def load_table(*filepaths, delimiter=';', encoding='utf-8', has_header=True, auto_types=False):
     if not filepaths:
         raise ValueError("Необходимо передать хотя бы один путь к CSV-файлу.")
 
@@ -49,6 +49,11 @@ def load_table(*filepaths, delimiter=';', encoding='utf-8', has_header=True):
                 raise ValueError(f"В файле '{filepath}' найдена строка с лишними столбцами.")
 
         all_rows.extend(data)
+        table = Table(base_headers, all_rows)
+        if auto_types and table.rows:
+            table.auto_detect_column_types()
+        return table
+
 
     return Table(base_headers, all_rows)
 
