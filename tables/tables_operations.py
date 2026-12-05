@@ -115,6 +115,82 @@ class Table:
 
             self.column_types[idx] = col_type
 
+    def auto_detect_column_types(self):
+        if not self.rows:
+            raise ValueError("Невозможно определить типы столбцов: в таблице нет строк.")
+
+        for idx in range(len(self.column_types)):
+            values = [row[idx] for row in self.rows if row[idx] is not None]
+            if not values:
+                self.column_types[idx] = str
+                continue
+
+            # 1. Проверка на bool (только явные True/False, чтобы '0' и '1' определялись как int)
+            is_bool = True
+            for val in values:
+                if isinstance(val, bool):
+                    continue
+                if isinstance(val, str) and val.lower() in ('true', 'false'):
+                    continue
+                is_bool = False
+                break
+            if is_bool:
+                self.column_types[idx] = bool
+                continue
+
+            # 2. Проверка на int (исключаем bool, так как в Python isinstance(True, int) == True)
+            is_int = True
+            for val in values:
+                if isinstance(val, bool):
+                    is_int = False
+                    break
+                try:
+                    int(val)
+                except (ValueError, TypeError):
+                    is_int = False
+                    break
+            if is_int:
+                self.column_types[idx] = int
+                continue
+
+            # 3. Проверка на float
+            is_float = True
+            for val in values:
+                if isinstance(val, bool):
+                    is_float = False
+                    break
+                try:
+                    float(val)
+                except (ValueError, TypeError):
+                    is_float = False
+                    break
+            if is_float:
+                self.column_types[idx] = float
+                continue
+
+            # 4. Проверка на datetime
+            is_datetime = True
+            for val in values:
+                if isinstance(val, datetime):
+                    continue
+                if isinstance(val, str):
+                    try:
+                        datetime.fromisoformat(val)
+                        continue
+                    except ValueError:
+                        pass
+                is_datetime = False
+                break
+            if is_datetime:
+                self.column_types[idx] = datetime
+                continue
+
+            # 5. По умолчанию — str
+            self.column_types[idx] = str
+
+        return self.get_column_types(by_number=True)
+
+
     def get_values(self, column: int | str = 0):
         if isinstance(column, int) and not isinstance(column, bool):
             if column < 0 or column >= len(self.column_types):

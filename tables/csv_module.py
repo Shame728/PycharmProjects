@@ -2,24 +2,55 @@ import csv
 import os
 from tables_operations import Table
 
-def load_table(filepath, delimiter=';', encoding='utf-8', has_header=True):
-    if not os.path.exists(filepath):
-        raise FileNotFoundError(f"CSV-файл '{filepath}' не найден.")
-    with open(filepath, mode='r', encoding=encoding, newline='') as file:
-        raw_data = list(csv.reader(file, delimiter=delimiter))
-    if not raw_data:
-        raise ValueError(f"CSV-файл '{filepath}' пуст.")
+def load_table(*filepaths, delimiter=';', encoding='utf-8', has_header=True):
+    if not filepaths:
+        raise ValueError("Необходимо передать хотя бы один путь к CSV-файлу.")
 
-    data = []
-    for row in raw_data:
-        clean_row = [None if (cell == '' or cell == 'None') else cell for cell in row]
-        data.append(clean_row)
+    base_headers = None
+    expected_col_count = None
+    all_rows = []
 
-    if has_header:
-        headers = data.pop(0)
-        return Table(headers, data)
-    else:
-        return Table([], data)
+    for filepath in filepaths:
+        if not os.path.exists(filepath):
+            raise FileNotFoundError(f"CSV-файл '{filepath}' не найден.")
+        with open(filepath, mode='r', encoding=encoding, newline='') as file:
+            raw_data = list(csv.reader(file, delimiter=delimiter))
+        if not raw_data:
+            raise ValueError(f"CSV-файл '{filepath}' пуст.")
+
+        data = []
+        for row in raw_data:
+            clean_row = [None if (cell == '' or cell == 'None') else cell for cell in row]
+            data.append(clean_row)
+
+        if has_header:
+            current_headers = data.pop(0)
+            if base_headers is None:
+                base_headers = current_headers
+                expected_col_count = len(base_headers)
+            elif current_headers != base_headers:
+                raise ValueError(
+                    f"Несоответствие структуры столбцов в файле '{filepath}': "
+                    f"ожидались заголовки {base_headers}, получены {current_headers}."
+                )
+        else:
+            current_col_count = len(data[0]) if data else 0
+            if expected_col_count is None:
+                base_headers = []
+                expected_col_count = current_col_count
+            elif current_col_count != expected_col_count:
+                raise ValueError(
+                    f"Несоответствие количества столбцов в файле '{filepath}': "
+                    f"ожидалось {expected_col_count}, получено {current_col_count}."
+                )
+
+        for row in data:
+            if len(row) > expected_col_count:
+                raise ValueError(f"В файле '{filepath}' найдена строка с лишними столбцами.")
+
+        all_rows.extend(data)
+
+    return Table(base_headers, all_rows)
 
 def save_table(table, filepath, delimiter=';', encoding='utf-8'):
     if not isinstance(table, Table):
@@ -31,6 +62,5 @@ def save_table(table, filepath, delimiter=';', encoding='utf-8'):
         if table.headers:
             writer.writerow(table.headers)
         for row in table.rows:
-            # Сохраняем None как пустую ячейку ''
             csv_row = ['' if cell is None else cell for cell in row]
             writer.writerow(csv_row)
