@@ -7,7 +7,6 @@ class Table:
         self.headers = headers if headers is not None else []
         self.rows = rows if rows is not None else []
 
-        # Определяем количество столбцов и дополняем неполные строки значениями None
         if self.headers:
             col_count = len(self.headers)
         elif self.rows:

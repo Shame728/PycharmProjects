@@ -34,7 +34,10 @@ def load_table(*filepaths, delimiter=';', encoding='utf-8', has_header=True, aut
                     f"ожидались заголовки {base_headers}, получены {current_headers}."
                 )
         else:
-            current_col_count = len(data[0]) if data else 0
+            if data:
+                current_col_count = len(data[0])
+            else:
+                current_col_count = 0
             if expected_col_count is None:
                 base_headers = []
                 expected_col_count = current_col_count
@@ -49,13 +52,12 @@ def load_table(*filepaths, delimiter=';', encoding='utf-8', has_header=True, aut
                 raise ValueError(f"В файле '{filepath}' найдена строка с лишними столбцами.")
 
         all_rows.extend(data)
-        table = Table(base_headers, all_rows)
-        if auto_types and table.rows:
-            table.auto_detect_column_types()
-        return table
 
-
-    return Table(base_headers, all_rows)
+    # Этот блок должен выполняться ПОСЛЕ завершения цикла for:
+    table = Table(base_headers, all_rows)
+    if auto_types and table.rows:
+        table.auto_detect_column_types()
+    return table
 
 def save_table(table, filepath, delimiter=';', encoding='utf-8'):
     if not isinstance(table, Table):

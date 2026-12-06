@@ -1,16 +1,14 @@
-import base64
 import pickle
 import os
 from tables_operations import Table
 
 def load_table(*filepaths, auto_types=False):
     if not filepaths:
-        raise ValueError('Необходимо передать путь к файлу pickle.')
+        raise ValueError("Необходимо передать хотя бы один путь к файлу pickle.")
 
     base_headers = None
     base_types = None
     all_rows = []
-
 
     for filepath in filepaths:
         if not os.path.exists(filepath):
@@ -18,7 +16,7 @@ def load_table(*filepaths, auto_types=False):
         with open(filepath, mode='rb') as file:
             table = pickle.load(file)
         if not isinstance(table, Table):
-            raise TypeError("Загруженный из pickle объект не является таблицей Table.")
+            raise TypeError(f"Объект в файле '{filepath}' не является таблицей Table.")
 
         if base_headers is None:
             base_headers = list(table.headers)
@@ -35,14 +33,12 @@ def load_table(*filepaths, auto_types=False):
                     f"ожидались типы {base_types}, получены {table.column_types}."
                 )
 
-            all_rows.extend(table.rows)
+        all_rows.extend(table.rows)
 
-            return Table(base_headers, all_rows, base_types)
-    table = Table(base_headers, all_rows, base_types)
-    if auto_types and table.rows:
-        table.auto_detect_column_types()
-    return table
-
+    result_table = Table(base_headers, all_rows, base_types)
+    if auto_types and result_table.rows:
+        result_table.auto_detect_column_types()
+    return result_table
 
 def save_table(table, filepath):
     if not isinstance(table, Table):
