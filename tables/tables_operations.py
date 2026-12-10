@@ -4,8 +4,15 @@ from datetime import datetime
 
 class Table:
     def __init__(self, headers=None, rows=None, column_types=None):
-        self.headers = headers if headers is not None else []
-        self.rows = rows if rows is not None else []
+        if headers is not None:
+            self.headers = headers
+        else:
+            self.headers = []
+
+        if rows is not None:
+            self.rows = rows
+        else:
+            self.rows = []
 
         if self.headers:
             col_count = len(self.headers)
@@ -28,10 +35,18 @@ class Table:
             self.column_types = {i: str for i in range(col_count)}
 
     def get_rows_by_number(self, start, stop=None, copy_table=False):
-        if not isinstance(start, int) or (stop is not None and not isinstance(stop, int)):
-            raise TypeError("Номера строк start и stop должны быть целыми числами.")
-        if start < 0 or start >= len(self.rows) or (stop is not None and (stop < start or stop > len(self.rows))):
-            raise IndexError("Указанный диапазон строк выходит за пределы таблицы.")
+        if not isinstance(start, int):
+            raise TypeError('номер строки start должен быть целым числом')
+
+        if stop is not None and not isinstance(stop, int):
+            raise TypeError('номер строки stop должен быть целым числом')
+
+        if start < 0 or start >= len(self.rows):
+            raise IndexError('начальный номер строки start выходит за пределы таблицы')
+
+        if stop is not None:
+            if stop < start or stop > len(self.rows):
+                raise IndexError('конечный номер строки stop задан неверно')
 
         if stop is None:
             selected_rows = [self.rows[start]]
@@ -43,7 +58,7 @@ class Table:
 
     def get_rows_by_index(self, *vals, copy_table=False):
         if not vals:
-            raise ValueError("Необходимо передать хотя бы одно значение для поиска по индексу.")
+            raise ValueError('необходимо передать хотя бы одно значение для поиска по индексу')
         col_type = self.column_types.get(0, str)
         selected_rows = []
         for row in self.rows:
@@ -63,7 +78,8 @@ class Table:
                 selected_rows.append(row)
 
         if not selected_rows:
-            raise ValueError(f"Строки со значениями {vals} в первом столбце не найдены.")
+            vals_str = ', '.join(map(str, vals))
+            raise ValueError(f'строки со значениями {vals_str} в первом столбце не найдены')
 
         if copy_table:
             return Table(copy.deepcopy(self.headers), copy.deepcopy(selected_rows), copy.deepcopy(self.column_types))
@@ -71,7 +87,7 @@ class Table:
 
     def get_column_types(self, by_number=True):
         if not by_number and not self.headers:
-            raise ValueError("Невозможно получить типы по именам: в таблице отсутствуют заголовки.")
+            raise ValueError('в таблице отсутствуют заголовки')
         if by_number:
             return dict(self.column_types)
 
@@ -84,19 +100,19 @@ class Table:
 
     def set_column_types(self, types_dict, by_number=True):
         if not isinstance(types_dict, dict):
-            raise TypeError("Аргумент types_dict должен быть словарем.")
-        allowed_types = {int, float, bool, str, datetime}
-        for col, col_type in types_dict.items():
+            raise TypeError('types_dict должен быть словарем')
+        allowed_types = [int, float, bool, str, datetime]
+        for num, col_type in types_dict.items():
             if col_type not in allowed_types:
-                raise ValueError(f"Недопустимый тип {col_type}. Разрешены: int, float, bool, str, datetime.")
+                raise ValueError(f'недопустимый тип {col_type}')
             if by_number:
-                if not isinstance(col, int) or isinstance(col, bool) or col < 0 or col >= len(self.column_types):
-                    raise IndexError(f"Индекс столбца {col} вне диапазона.")
-                idx = col
+                if not isinstance(num, int) or isinstance(num, bool) or num < 0 or num >= len(self.column_types):
+                    raise IndexError(f'индекс столбца {num} вне диапазона')
+                idx = num
             else:
-                if col not in self.headers:
-                    raise ValueError(f"Столбец '{col}' не найден в заголовках.")
-                idx = self.headers.index(col)
+                if num not in self.headers:
+                    raise ValueError(f'столбец {num} не найден в заголовках')
+                idx = self.headers.index(num)
 
             for row in self.rows:
                 val = row[idx]
@@ -104,12 +120,12 @@ class Table:
                     continue
                 if col_type is bool and isinstance(val, str):
                     if val.lower() not in ('true', '1', 'false', '0'):
-                        raise ValueError(f"Значение '{val}' нельзя привести к типу bool.")
+                        raise ValueError(f'значение {val} нельзя привести к типу bool')
                 elif col_type is datetime:
                     if isinstance(val, str):
                         datetime.fromisoformat(val)
                     elif not isinstance(val, datetime):
-                        raise ValueError(f"Значение '{val}' нельзя привести к типу datetime.")
+                        raise ValueError(f'значение {val} нельзя привести к типу datetime')
                 else:
                     col_type(val)
 
@@ -117,7 +133,7 @@ class Table:
 
     def auto_detect_column_types(self):
         if not self.rows:
-            raise ValueError("Невозможно определить типы столбцов: в таблице нет строк.")
+            raise ValueError('нельзя автоматически определить типы столбцов, в таблице нет строк')
 
         for idx in range(len(self.column_types)):
             values = [row[idx] for row in self.rows if row[idx] is not None]
@@ -150,6 +166,7 @@ class Table:
             if is_int:
                 self.column_types[idx] = int
                 continue
+
 
             is_float = True
             for val in values:
@@ -188,14 +205,14 @@ class Table:
     def get_values(self, column: int | str = 0):
         if isinstance(column, int) and not isinstance(column, bool):
             if column < 0 or column >= len(self.column_types):
-                raise IndexError(f"Индекс столбца {column} вне диапазона.")
+                raise IndexError(f'индекс столбца {column} вне диапазона')
             idx = column
         elif isinstance(column, str):
             if column not in self.headers:
-                raise ValueError(f"Столбец '{column}' не найден.")
+                raise ValueError(f'нет столбца {column}')
             idx = self.headers.index(column)
         else:
-            raise TypeError("Столбец должен задаваться целым числом или строкой.")
+            raise TypeError('столбец должен задаваться целым числом или строкой')
 
         target_type = self.column_types.get(idx, str)
         result = []
@@ -210,36 +227,36 @@ class Table:
                 elif low_val in ('false', '0'):
                     result.append(False)
                 else:
-                    raise ValueError(f"Невозможно привести '{val}' к типу bool.")
+                    raise ValueError(f'невозможно привести {val} к типу bool')
             elif target_type is datetime:
                 if isinstance(val, datetime):
                     result.append(val)
                 elif isinstance(val, str):
                     result.append(datetime.fromisoformat(val))
                 else:
-                    raise ValueError(f"Невозможно привести '{val}' к типу datetime.")
+                    raise ValueError(f'невозможно привести {val} к типу datetime')
             else:
                 result.append(target_type(val))
         return result
 
     def get_value(self, column: int | str = 0):
         if len(self.rows) != 1:
-            raise ValueError("Функция get_value применима только к таблице из одной строки.")
+            raise ValueError('get_value применима только к таблице из одной строки')
         return self.get_values(column)[0]
 
     def set_values(self, values, column: int | str = 0):
         if len(values) != len(self.rows):
-            raise ValueError("Количество переданных значений не совпадает с количеством строк в таблице.")
+            raise ValueError('количество переданных значений не совпадает с количеством строк в таблице')
         if isinstance(column, int) and not isinstance(column, bool):
             if column < 0 or column >= len(self.column_types):
-                raise IndexError(f"Индекс столбца {column} вне диапазона.")
+                raise IndexError(f'столбец {column} вне диапазона')
             idx = column
         elif isinstance(column, str):
             if column not in self.headers:
-                raise ValueError(f"Столбец '{column}' не найден.")
+                raise ValueError(f'столбец "{column}" не найден')
             idx = self.headers.index(column)
         else:
-            raise TypeError("Столбец должен задаваться целым числом или строкой.")
+            raise TypeError('столбец должен задаваться int или str')
 
         target_type = self.column_types.get(idx, str)
         for row, val in zip(self.rows, values):
@@ -252,26 +269,27 @@ class Table:
                 elif low_val in ('false', '0'):
                     row[idx] = False
                 else:
-                    raise ValueError(f"Невозможно привести '{val}' к типу bool.")
+                    raise ValueError(f'невозможно привести {val} к типу bool')
             elif target_type is datetime:
                 if isinstance(val, datetime):
                     row[idx] = val
                 elif isinstance(val, str):
                     row[idx] = datetime.fromisoformat(val)
                 else:
-                    raise ValueError(f"Невозможно привести '{val}' к типу datetime.")
+                    raise ValueError(f'невозможно привести {val} к типу datetime')
             else:
                 row[idx] = target_type(val)
 
     def set_value(self, value, column: int | str = 0):
         if len(self.rows) != 1:
-            raise ValueError("Функция set_value применима только к таблице из одной строки.")
+            raise ValueError('set_value применима только к таблице из одной строки')
         self.set_values([value], column)
 
     def print_table(self):
         if not self.headers and not self.rows:
-            raise ValueError("Невозможно вывести пустую таблицу.")
+            raise ValueError('Передана пустая таблица')
         if self.headers:
-            print("\t".join(map(str, self.headers)))
+            print(" ".join(map(str, self.headers)))
         for row in self.rows:
-            print("\t".join(map(str, row)))
+            print(" ".join(map(str, row)))
+
